@@ -1,0 +1,76 @@
+-- SQL Script for Railway Ticket Booking System (MySQL Compatible)
+-- Created for: Railway Ticket Booking System
+
+CREATE DATABASE IF NOT EXISTS railway_booking_system;
+USE railway_booking_system;
+
+-- 1. Users Table
+CREATE TABLE IF NOT EXISTS Users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL
+);
+
+-- 2. Trains Table
+CREATE TABLE IF NOT EXISTS Trains (
+    train_id INT AUTO_INCREMENT PRIMARY KEY,
+    train_number VARCHAR(20) UNIQUE NOT NULL,
+    train_name VARCHAR(100) NOT NULL,
+    source VARCHAR(100) NOT NULL,
+    destination VARCHAR(100) NOT NULL,
+    departure_time VARCHAR(20) NOT NULL,
+    arrival_time VARCHAR(20) NOT NULL,
+    total_seats INT NOT NULL,
+    available_seats INT NOT NULL
+);
+
+-- 3. Passengers Table
+CREATE TABLE IF NOT EXISTS Passengers (
+    passenger_id INT AUTO_INCREMENT PRIMARY KEY,
+    passenger_name VARCHAR(100) NOT NULL,
+    age INT NOT NULL,
+    gender VARCHAR(20) NOT NULL
+);
+
+-- 4. Bookings Table
+CREATE TABLE IF NOT EXISTS Bookings (
+    booking_id INT AUTO_INCREMENT PRIMARY KEY,
+    ticket_id VARCHAR(50) UNIQUE NOT NULL,
+    user_id INT,
+    train_id INT,
+    passenger_id INT,
+    booking_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    booking_status VARCHAR(20) DEFAULT 'BOOKED',
+    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (train_id) REFERENCES Trains(train_id) ON DELETE CASCADE,
+    FOREIGN KEY (passenger_id) REFERENCES Passengers(passenger_id) ON DELETE CASCADE
+);
+
+-- --- SAMPLE DATA SEEDING ---
+
+-- Insert Sample Users (Passwords are hashed or represented simply depending on preference)
+INSERT INTO Users (name, email, password) VALUES
+('Admin User', 'admin@railway.com', 'admin123'),
+('John Doe', 'john@gmail.com', 'pass123'),
+('Jane Smith', 'jane@yahoo.com', 'secure456');
+
+-- Insert Sample Trains
+INSERT INTO Trains (train_number, train_name, source, destination, departure_time, arrival_time, total_seats, available_seats) VALUES
+('12001', 'Shatabdi Express', 'New Delhi', 'Bhopal', '06:00 AM', '02:00 PM', 120, 118),
+('12952', 'Mumbai Rajdhani', 'New Delhi', 'Mumbai', '04:55 PM', '08:35 AM', 80, 75),
+('12301', 'Howrah Rajdhani', 'Howrah', 'New Delhi', '04:50 PM', '10:00 AM', 100, 100),
+('12626', 'Kerala Express', 'New Delhi', 'Trivandrum', '11:25 AM', '02:10 PM', 150, 149),
+('12002', 'Gatimaan Express', 'Hazrat Nizamuddin', 'Jhansi', '08:10 AM', '12:35 PM', 90, 90);
+
+-- Insert Sample Passengers
+INSERT INTO Passengers (passenger_name, age, gender) VALUES
+('John Doe', 32, 'Male'),
+('Jane Smith', 28, 'Female'),
+('Billy Doe', 8, 'Male');
+
+-- Insert Sample Bookings
+INSERT INTO Bookings (ticket_id, user_id, train_id, passenger_id, booking_status) VALUES
+('TKT-12001-92837', 2, 1, 1, 'BOOKED'),
+('TKT-12952-47382', 3, 2, 2, 'BOOKED'),
+('TKT-12001-58291', 2, 1, 3, 'BOOKED');

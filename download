@@ -1,0 +1,433 @@
+import React, { useState, useEffect } from 'react';
+import { PlusCircle, Edit, Trash2, CheckCircle, AlertCircle, RefreshCw, Train as TrainIcon } from 'lucide-react';
+import { Train } from '../types';
+
+interface AdminPanelProps {
+  onTrainsModified: () => void;
+  trainsUpdatedToggle: boolean;
+}
+
+export default function AdminPanel({ onTrainsModified, trainsUpdatedToggle }: AdminPanelProps) {
+  const [trains, setTrains] = useState<Train[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  // Form states
+  const [editId, setEditId] = useState<number | null>(null);
+  const [formNumber, setFormNumber] = useState('');
+  const [formName, setFormName] = useState('');
+  const [formSource, setFormSource] = useState('');
+  const [formDestination, setFormDestination] = useState('');
+  const [formDeparture, setFormDeparture] = useState('');
+  const [formArrival, setFormArrival] = useState('');
+  const [formTotalSeats, setFormTotalSeats] = useState('');
+  const [formAvailableSeats, setFormAvailableSeats] = useState('');
+
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  const fetchTrains = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/trains');
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to fetch trains');
+      }
+      setTrains(data.trains || []);
+    } catch (err: any) {
+      setError(err.message || 'Connecting to track databases failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTrains();
+  }, [trainsUpdatedToggle]);
+
+  const resetForm = () => {
+    setEditId(null);
+    setFormNumber('');
+    setFormName('');
+    setFormSource('');
+    setFormDestination('');
+    setFormDeparture('');
+    setFormArrival('');
+    setFormTotalSeats('');
+    setFormAvailableSeats('');
+    setShowAddForm(false);
+  };
+
+  const handleEditClick = (train: Train) => {
+    setError('');
+    setSuccess('');
+    setShowAddForm(true);
+    setEditId(train.train_id);
+    setFormNumber(train.train_number);
+    setFormName(train.train_name);
+    setFormSource(train.source);
+    setFormDestination(train.destination);
+    setFormDeparture(train.departure_time);
+    setFormArrival(train.arrival_time);
+    setFormTotalSeats(train.total_seats.toString());
+    setFormAvailableSeats(train.available_seats.toString());
+  };
+
+  const handleDeleteClick = async (trainId: number) => {
+    if (!window.confirm('Are you absolutely sure you want to decommission and delete this train? This action is permanent.')) {
+      return;
+    }
+
+    setActionLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const res = await fetch(`/api/admin/trains/${trainId}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Decommission failed');
+      }
+
+      setSuccess('Train line deleted successfully!');
+      fetchTrains();
+      onTrainsModified();
+    } catch (err: any) {
+      setError(err.message || 'Deletion failed');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formNumber || !formName || !formSource || !formDestination || !formDeparture || !formArrival || !formTotalSeats) {
+      setError('Please fill in all train specification fields.');
+      return;
+    }
+
+    setActionLoading(true);
+    setError('');
+    setSuccess('');
+
+    const availableVal = editId !== null ? formAvailableSeats : formTotalSeats;
+
+    const payload = {
+      train_number: formNumber,
+      train_name: formName,
+      source: formSource,
+      destination: formDestination,
+      departure_time: formDeparture,
+      arrival_time: formArrival,
+      total_seats: parseInt(formTotalSeats),
+      available_seats: parseInt(availableVal),
+    };
+
+    const endpoint = editId !== null ? `/api/admin/trains/${editId}` : '/api/admin/trains';
+    const method = editId !== null ? 'PUT' : 'POST';
+
+    try {
+      const res = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to save train details.');
+      }
+
+      setSuccess(data.message || 'Train record saved successfully!');
+      resetForm();
+      fetchTrains();
+      onTrainsModified();
+    } catch (err: any) {
+      setError(err.message || 'Error executing database prepared statements.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const startAddNew = () => {
+    resetForm();
+    setShowAddForm(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Control Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 border-2 border-slate-900 rounded-none shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] font-mono">
+        <div>
+          <h3 className="text-base font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+            <TrainIcon className="h-5 w-5 text-indigo-650 strike-[2.5]" /> Central Scheduler Terminal
+          </h3>
+          <p className="text-[10px] text-slate-500 mt-1 uppercase font-bold">
+            Administrative workspace to update route status sheets and seating databases.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          {!showAddForm && (
+            <button
+              onClick={startAddNew}
+              className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white border-2 border-slate-900 text-xs font-black uppercase tracking-wider rounded-none shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <PlusCircle className="h-4 w-4 stroke-[2.5]" /> Deploy Line
+            </button>
+          )}
+          <button
+            onClick={fetchTrains}
+            className="p-2.5 bg-white hover:bg-slate-50 border-2 border-slate-900 text-slate-900 font-bold rounded-none shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
+            title="Reload Terminals"
+          >
+            <RefreshCw className="h-4 w-4 stroke-[2.5]" />
+          </button>
+        </div>
+      </div>
+
+      {success && (
+        <div className="p-4 bg-emerald-100 border-2 border-slate-900 rounded-none text-emerald-950 font-mono font-bold text-xs flex items-center gap-2 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] animate-fadeIn">
+          <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />
+          <p className="uppercase tracking-wider">{success}</p>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4 bg-red-100 border-2 border-slate-900 rounded-none text-red-955 font-mono font-bold text-xs flex items-start gap-2 shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] animate-fadeIn">
+          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+          <p className="leading-relaxed uppercase tracking-wider">{error}</p>
+        </div>
+      )}
+
+      {/* Form Overlay (Adding/Editing Train) */}
+      {showAddForm && (
+        <div className="bg-white border-2 border-slate-900 rounded-none shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] p-6 font-mono animate-fadeIn">
+          <div className="flex justify-between items-center border-b-2 border-slate-900 pb-3 mb-5">
+            <h4 className="text-xs font-black text-slate-950 uppercase tracking-widest flex items-center gap-1.5">
+              {editId !== null ? `Modify Line Specs: Route #${formNumber}` : 'Initialize New Train Record'}
+            </h4>
+            <button
+              onClick={resetForm}
+              className="text-xs font-black uppercase tracking-widest text-slate-500 hover:text-slate-950 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <form onSubmit={handleFormSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-450 block">Train Number (Unique)</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 12055"
+                  value={formNumber}
+                  onChange={(e) => setFormNumber(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Train Display Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Shatabdi Express"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Origin Terminal</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. New Delhi"
+                  value={formSource}
+                  onChange={(e) => setFormSource(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Destination Terminal</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Bhopal"
+                  value={formDestination}
+                  onChange={(e) => setFormDestination(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Departure Timestamp</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 06:00 AM"
+                  value={formDeparture}
+                  onChange={(e) => setFormDeparture(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Arrival Timestamp</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 02:00 PM"
+                  value={formArrival}
+                  onChange={(e) => setFormArrival(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Total Capacity (Max Seats)</label>
+                <input
+                  type="number"
+                  required
+                  placeholder="e.g. 120"
+                  value={formTotalSeats}
+                  onChange={(e) => setFormTotalSeats(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none focus:bg-white"
+                />
+              </div>
+              {editId !== null && (
+                <div className="space-y-1">
+                  <label className="text-[9px] font-black uppercase tracking-wider text-slate-455 block">Manual Seats Available</label>
+                  <input
+                    type="number"
+                    required
+                    placeholder="e.g. 118"
+                    value={formAvailableSeats}
+                    onChange={(e) => setFormAvailableSeats(e.target.value)}
+                    className="w-full px-3 py-2 bg-indigo-50 border-2 border-slate-900 rounded-none text-slate-900 text-xs font-bold focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="submit"
+                disabled={actionLoading}
+                className="flex-1 py-2.5 bg-indigo-650 bg-indigo-600 hover:bg-indigo-700 text-white border-2 border-slate-900 text-xs font-black uppercase tracking-wider rounded-none shadow-[2px_2px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] transition-all cursor-pointer disabled:opacity-50"
+              >
+                {actionLoading ? 'DEPLOYING PROCESS...' : editId !== null ? 'Save Specs' : 'Deploy Line'}
+              </button>
+              <button
+                type="button"
+                onClick={resetForm}
+                className="flex-1 py-2.5 bg-white hover:bg-slate-50 text-slate-900 border-2 border-slate-900 text-xs font-black uppercase tracking-wider rounded-none shadow-[1px_1px_0px_0px_rgba(15,23,42,1)] hover:translate-x-[-1px] hover:translate-y-[-1px] transition-all cursor-pointer"
+              >
+                Cancel Form
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Live Train Records Database Grid */}
+      <div className="bg-white border-2 border-slate-900 rounded-none shadow-[4px_4px_0px_0px_rgba(15,23,42,1)] overflow-hidden">
+        <div className="px-6 py-4 bg-slate-900 border-b-2 border-slate-900 flex items-center justify-between">
+          <span className="text-[10px] font-mono font-black text-slate-100 uppercase tracking-widest">
+            ACTIVE SYSTEM TERMINAL RECORDS
+          </span>
+          <span className="text-[9px] bg-indigo-600 text-white border border-indigo-700 px-2 py-0.5 rounded-none font-mono font-black uppercase">
+            ADMIN LOGGED WRITER
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-12 font-mono">
+            <span className="w-6 h-6 border-2 border-slate-200 border-t-indigo-600 rounded-none animate-spin"></span>
+            <p className="text-[10px] uppercase font-black text-slate-400 mt-2">Connecting Database Socket...</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b-2 border-slate-900 text-[10px] font-black text-slate-900 uppercase tracking-wider font-mono bg-slate-50">
+                  <th className="px-6 py-3.5">Train Description</th>
+                  <th className="px-6 py-3.5">Terminal Route</th>
+                  <th className="px-6 py-3.5">Timings</th>
+                  <th className="px-6 py-3.5 text-center">Seat Registry</th>
+                  <th className="px-6 py-3.5 text-right">Overrides</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y-2 divide-slate-100 text-sm">
+                {trains.map((train) => (
+                  <tr key={train.train_id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="font-extrabold text-slate-900 uppercase tracking-wide text-xs">{train.train_name}</div>
+                      <span className="text-[10px] font-mono font-black tracking-wide text-indigo-600 mt-1 uppercase block">
+                        Route #{train.train_number}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-[11px] text-slate-905 flex items-center gap-1.5 font-bold uppercase font-mono">
+                        <span>{train.source}</span>
+                        <span className="text-slate-950 font-bold">➔</span>
+                        <span className="text-slate-900">{train.destination}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 font-mono text-[10px] text-slate-800 uppercase font-bold">
+                      <div>Dep: {train.departure_time}</div>
+                      <div className="mt-1">Arr: {train.arrival_time}</div>
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <div className="text-xs font-mono">
+                        <span className="font-black text-slate-950">{train.available_seats}</span>
+                        <span className="text-slate-400 font-bold"> / {train.total_seats}</span>
+                      </div>
+                      <div className="w-20 h-2 bg-slate-50 border border-slate-900 rounded-none mx-auto mt-1.5 overflow-hidden">
+                        <div
+                          className="h-full bg-indigo-505 bg-indigo-600 rounded-none"
+                          style={{ width: `${Math.max(0, Math.min(100, (train.available_seats / train.total_seats) * 100))}%` }}
+                        />
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex justify-end gap-2 font-mono">
+                        <button
+                          onClick={() => handleEditClick(train)}
+                          className="p-1.5 px-2 bg-white hover:bg-slate-50 text-slate-900 border-2 border-slate-900 rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(15,23,42,1)] active:translate-x-[0.5px] active:translate-y-[0.5px] transition-all cursor-pointer"
+                          title="Modify Line Specifications"
+                        >
+                          <Edit className="h-3.5 w-3.5 stroke-[2.5]" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteClick(train.train_id)}
+                          className="p-1.5 px-2 bg-rose-600 hover:bg-rose-700 text-white border-2 border-slate-900 rounded-none shadow-[1.5px_1.5px_0px_0px_rgba(15,23,42,1)] active:translate-x-[0.5px] active:translate-y-[0.5px] transition-all cursor-pointer"
+                          title="Override Delete"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 stroke-[2.5]" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
